@@ -204,6 +204,7 @@
       'resumeBase64',
       'resumeFileName',
       'resumeLink',
+      'groqApiKey',
     ]);
 
     const template = stored.template || DEFAULT_TEMPLATE;
@@ -211,10 +212,32 @@
       .split('\n')
       .map((s) => s.trim())
       .filter(Boolean);
-    const topSkills = matchSkills(skills, job.description);
-    const hook = topSkills.length
-      ? `I have experience with ${topSkills.join(', ')}`
-      : '';
+
+    let hook = '';
+
+    // Try AI hook first if API key is configured
+    if (stored.groqApiKey && job.description) {
+      showToast('Generating AI hook...');
+      const result = await new Promise((resolve) =>
+        chrome.runtime.sendMessage(
+          { type: 'generateAIHook', job, skills },
+          resolve,
+        ),
+      );
+      if (result?.hook) {
+        hook = result.hook;
+      } else {
+        console.warn('[RR] AI hook failed, falling back to chips:', result?.error);
+      }
+    }
+
+    // Fall back to chip-based hook
+    if (!hook) {
+      const topSkills = matchSkills(skills, job.description);
+      if (topSkills.length) {
+        hook = `I have experience with ${topSkills.join(', ')}`;
+      }
+    }
 
     const recipient = getRecipientFirstName();
 

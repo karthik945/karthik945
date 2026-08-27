@@ -132,6 +132,54 @@ function notify(title, message) {
   });
 }
 
+async function generateAIHook(job, skills) {
+  const { groqApiKey } = await chrome.storage.local.get('groqApiKey');
+  if (!groqApiKey) return { error: 'No Groq API key — add one in extension options.' };
+
+  const skillsList = skills.length ? `\nMy skills: ${skills.join(', ')}` : '';
+  const descSnippet = job.description
+    ? job.description.slice(0, 4000)
+    : 'No description available.';
+
+  const prompt = `You are writing a single introductory sentence for a LinkedIn referral request DM. The sender is reaching out to someone at the company asking for a referral.
+
+Job title: ${job.title || 'Unknown'}
+Company: ${job.company || 'Unknown'}
+Job description (excerpt): ${descSnippet}${skillsList}
+
+Write exactly ONE sentence (no quotes, no preamble) that introduces the sender by highlighting their most relevant experience for this specific role. Be specific and concise — this replaces a generic "I have experience with X, Y, Z" line. Keep it under 30 words.`;
+
+  try {
+    const resp = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${groqApiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: 'llama-3.3-70b-versatile',
+        messages: [{ role: 'user', content: prompt }],
+        max_tokens: 100,
+        temperature: 0.7,
+      }),
+    });
+
+    if (!resp.ok) {
+      const body = await resp.text();
+      console.error('[RR] Groq API error', resp.status, body);
+      return { error: `Groq API error (${resp.status}). Check your API key.` };
+    }
+
+    const data = await resp.json();
+    const hook = data.choices?.[0]?.message?.content?.trim();
+    if (!hook) return { error: 'Groq returned an empty response.' };
+    return { hook };
+  } catch (err) {
+    console.error('[RR] Groq fetch error', err);
+    return { error: `Network error: ${err.message}` };
+  }
+}
+
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg.type === 'getActiveJob') {
     chrome.storage.session.get('activeJob', (data) => {
@@ -144,6 +192,11 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     chrome.storage.session.remove('activeJob', () => {
       sendResponse(true);
     });
+    return true;
+  }
+
+  if (msg.type === 'generateAIHook') {
+    generateAIHook(msg.job, msg.skills).then(sendResponse);
     return true;
   }
 });

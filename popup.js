@@ -36,12 +36,13 @@ async function render() {
     return;
   }
 
-  const stored = await chrome.storage.local.get(['skills']);
+  const stored = await chrome.storage.local.get(['skills', 'groqApiKey']);
   const skills = (stored.skills || '')
     .split('\n')
     .map((s) => s.trim())
     .filter(Boolean);
   const topSkills = matchSkills(skills, job.description);
+  const hasAI = Boolean(stored.groqApiKey);
 
   let html = '<div class="job-card">';
   html += `<div class="job-title">${escapeHtml(job.title || 'Untitled')}</div>`;
@@ -71,13 +72,48 @@ async function render() {
   html += '<div class="hook-section">';
   html += '<label>Hook line (editable)</label>';
   html += `<input class="hook-input" id="hookInput" value="${escapeHtml(defaultHook)}" placeholder="Your intro hook..." />`;
+  if (hasAI && job.description) {
+    html += '<div id="aiStatus" class="ai-status"></div>';
+  }
   html += '</div>';
 
   html += '<div class="actions">';
+  if (hasAI && job.description) {
+    html += '<button class="btn-ai" id="aiBtn">AI Generate</button>';
+  }
   html += '<button class="btn-secondary" id="clearBtn">Clear</button>';
   html += '</div>';
 
   content.innerHTML = html;
+
+  // AI generate button
+  const aiBtn = document.getElementById('aiBtn');
+  if (aiBtn) {
+    aiBtn.addEventListener('click', async () => {
+      const status = document.getElementById('aiStatus');
+      aiBtn.disabled = true;
+      aiBtn.textContent = 'Generating...';
+      if (status) status.textContent = 'Calling Groq API...';
+
+      const result = await new Promise((resolve) =>
+        chrome.runtime.sendMessage(
+          { type: 'generateAIHook', job, skills },
+          resolve,
+        ),
+      );
+
+      aiBtn.disabled = false;
+      aiBtn.textContent = 'AI Generate';
+
+      const hookInput = document.getElementById('hookInput');
+      if (result?.hook) {
+        hookInput.value = result.hook;
+        if (status) status.textContent = 'AI hook generated.';
+      } else {
+        if (status) status.textContent = result?.error || 'AI generation failed.';
+      }
+    });
+  }
 
   // Chip click → insert into hook input
   content.querySelectorAll('.chip').forEach((chip) => {

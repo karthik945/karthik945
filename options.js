@@ -15,12 +15,13 @@ const $ = (id) => document.getElementById(id);
 
 // Load saved values
 chrome.storage.local.get(
-  ['yourName', 'skills', 'template', 'resumeFileName', 'resumeLink'],
+  ['yourName', 'skills', 'template', 'resumeFileName', 'resumeLink', 'groqApiKey'],
   (data) => {
     $('yourName').value = data.yourName || '';
     $('skills').value = data.skills || '';
     $('template').value = data.template || DEFAULT_TEMPLATE;
     $('resumeLink').value = data.resumeLink || '';
+    $('groqApiKey').value = data.groqApiKey || '';
     if (data.resumeFileName) {
       $('resumeName').textContent = data.resumeFileName;
     }
@@ -63,6 +64,7 @@ $('saveBtn').addEventListener('click', () => {
       skills: $('skills').value,
       template: $('template').value || DEFAULT_TEMPLATE,
       resumeLink: $('resumeLink').value.trim(),
+      groqApiKey: $('groqApiKey').value.trim(),
     },
     () => showToast('Saved'),
   );

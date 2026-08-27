@@ -11,7 +11,8 @@
     "notifications"
   ],
   "host_permissions": [
-    "https://www.linkedin.com/*"
+    "https://www.linkedin.com/*",
+    "https://api.groq.com/*"
   ],
   "background": {
     "service_worker": "background.js"

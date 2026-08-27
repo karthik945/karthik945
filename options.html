@@ -101,6 +101,12 @@
 </div>
 
 <div class="field">
+  <label for="groqApiKey">Groq API key (for AI-powered hook lines)</label>
+  <input type="password" id="groqApiKey" placeholder="gsk_..." style="width:100%;padding:10px;border:1px solid #ccc;border-radius:6px;font-size:14px;font-family:inherit;" />
+  <div class="hint">Optional. Generates a tailored intro sentence using AI instead of skill chips. Key is stored locally, never sent anywhere except Groq.</div>
+</div>
+
+<div class="field">
   <label for="skills">Skills (one per line)</label>
   <textarea id="skills" placeholder="Design systems&#10;Figma&#10;React&#10;WCAG"></textarea>
   <div class="hint">Matched against job descriptions to build the hook line.</div>
